@@ -1,153 +1,148 @@
-# Bolt for Python Template App
+# PNC Chatbot
 
-This is a generic Bolt for Python template app used to build out Slack apps.
+A Slack bot that answers questions about the People & Culture (PnC) handbook using RAG (Retrieval-Augmented Generation). Users DM the bot in Slack and get accurate, context-aware answers grounded in the handbook, with full conversation history per channel.
+
+Built with [Bolt for Python](https://github.com/slackapi/bolt-python), [Google Gemini](https://ai.google.dev/), and Socket Mode.
+
+---
+
+## How it works
+
+1. A handbook document (PDF, Markdown, or plain text) is ingested and split into chunks, which are embedded using `gemini-embedding-001` and saved to `rag/index.json`.
+2. When a user DMs the bot, the message is embedded and the top-5 most relevant handbook chunks are retrieved via cosine similarity.
+3. Those chunks are passed as context to `gemini-3-flash-preview` along with the conversation history (last 20 turns) and a system prompt that keeps the bot on-topic and Slack-formatted.
+4. The bot replies directly in the DM.
+
+---
+
+## Prerequisites
+
+- Python 3.11+
+- A Slack app with Socket Mode enabled (see [Setup](#setup))
+- A Google AI Studio API key with access to Gemini
+
+---
 
 ## Setup
 
-Before getting started, make sure you have a development workspace where you have permissions to install apps. If you don't have one setup, go ahead and [create one](https://slack.com/create).
+### 1. Create the Slack app
 
-### Developer Program
+1. Go to [https://api.slack.com/apps/new](https://api.slack.com/apps/new) and choose **From an app manifest**.
+2. Select your workspace and paste the contents of [manifest.json](./manifest.json).
+3. Click **Create**, then **Install to Workspace**.
+4. From **OAuth & Permissions**, copy the **Bot User OAuth Token** → `SLACK_BOT_TOKEN`.
+5. From **Basic Information → App-Level Tokens**, create a token with the `connections:write` scope → `SLACK_APP_TOKEN`.
 
-Join the [Slack Developer Program](https://api.slack.com/developer-program) for exclusive access to sandbox environments for building and testing your apps, tooling, and resources created to help you build and grow.
+### 2. Configure environment variables
 
-## Installation
-
-<details><summary><strong>Using Slack CLI</strong></summary>
-
-Install the latest version of the Slack CLI for your operating system:
-
-- [Slack CLI for macOS & Linux](https://docs.slack.dev/tools/slack-cli/guides/installing-the-slack-cli-for-mac-and-linux/)
-- [Slack CLI for Windows](https://docs.slack.dev/tools/slack-cli/guides/installing-the-slack-cli-for-windows/)
-
-You'll also need to log in if this is your first time using the Slack CLI.
+Copy the example file and fill in your values:
 
 ```sh
-slack login
+cp .env.example .env
 ```
-
-#### Initializing the project
 
 ```sh
-slack create my-bolt-python-app --template slack-samples/bolt-python-starter-template
-cd my-bolt-python-app
+# .env
+SLACK_BOT_TOKEN=xoxb-...
+SLACK_APP_TOKEN=xapp-...
+GEMINI_API_KEY=...
 ```
 
-After cloning, you're all set to start developing!
-
-</details>
-
-<details><summary><strong>Using Terminal</strong></summary>
-
-#### Create Your Slack App
-
-1. Open [https://api.slack.com/apps/new](https://api.slack.com/apps/new) and choose "From an app manifest"
-2. Choose the workspace you want to install the application to
-3. Copy the contents of [manifest.json](./manifest.json) into the text box that says `*Paste your manifest code here*` (within the JSON tab) and click *Next*
-4. Review the configuration and click *Create*
-5. Click *Install to Workspace* and *Allow* on the screen that follows. You'll then be redirected to the App Configuration dashboard.
-
-#### Environment Variables
-
-Before you can run the app, you'll need to store some environment variables.
-
-1. Open your apps configuration page from [this list](https://api.slack.com/apps), click **OAuth & Permissions** in the left hand menu, then copy the Bot User OAuth Token. You will store this in your environment as `SLACK_BOT_TOKEN`.
-2. Click **Basic Information** from the left hand menu and follow the steps in the App-Level Tokens section to create an app-level token with the `connections:write` scope. Copy this token. You will store this in your environment as `SLACK_APP_TOKEN`.
-
-```zsh
-# Replace with your app token and bot token
-export SLACK_BOT_TOKEN=<your-bot-token>
-export SLACK_APP_TOKEN=<your-app-token>
-```
-
-#### Initializing the project
-
-```sh
-git clone https://github.com/slack-samples/bolt-python-starter-template.git my-bolt-python-app
-cd my-bolt-python-app
-```
-
-#### Setup your python virtual environment
+### 3. Install dependencies
 
 ```sh
 python3 -m venv .venv
-source .venv/bin/activate  # for Windows OS, .\.venv\Scripts\Activate instead should work
-```
-
-#### Install dependencies
-
-```sh
+source .venv/bin/activate   # Windows: .\.venv\Scripts\Activate
 pip install -r requirements.txt
 ```
 
-</details>
+---
 
-## Development
+## Ingest the handbook
 
-### Starting the app
-
-#### Slack CLI
+Before the bot can answer questions, you need to build the RAG index from your handbook file:
 
 ```sh
-slack run
+python -m rag.ingest --file path/to/handbook.pdf
 ```
 
-#### Terminal
+Supported formats: `.pdf`, `.md`, `.txt`
+
+Options:
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--file` | *(required)* | Path to the handbook document |
+| `--output` | `rag/index.json` | Where to save the index |
+| `--chunk-size` | `500` | Words per chunk |
+| `--overlap` | `50` | Overlap between consecutive chunks |
+
+The index is saved to `rag/index.json`. Re-run this command whenever the handbook is updated.
+
+---
+
+## Running the bot
 
 ```sh
 python3 app.py
 ```
 
-### Linting
+The bot connects via Socket Mode — no public URL or ngrok needed. Once running, DM the bot in Slack to start asking questions.
 
-```zsh
-# Run ruff from root directory for linting
-ruff check
+---
 
-# Run ruff from root directory for code formatting
-ruff format
+## Development
+
+### Linting & formatting
+
+```sh
+ruff check        # lint
+ruff format       # format
 ```
 
-### Testing
+### Tests
 
-```zsh
-# Run pytest from root directory for unit testing
+```sh
 pytest .
 ```
 
-## Project Structure
+---
 
-### `manifest.json`
-
-`manifest.json` is a configuration for Slack apps. With a manifest, you can create an app with a pre-defined configuration, or adjust the configuration of an existing app.
-
-### `app.py`
-
-`app.py` is the entry point for the application and is the file you'll run to start the server. This project aims to keep this file as thin as possible, primarily using it as a way to route inbound requests.
-
-### `/listeners`
-
-Every incoming request is routed to a "listener". Inside this directory, we group each listener based on the Slack Platform feature used, so `/listeners/shortcuts` handles incoming [Shortcuts](https://docs.slack.dev/interactivity/implementing-shortcuts/) requests, `/listeners/views` handles [View submissions](https://api.slack.com/reference/interaction-payloads/views#view_submission) and so on.
-
-## App Distribution / OAuth
-
-Only implement OAuth if you plan to distribute your application across multiple workspaces. A separate `app_oauth.py` file can be found with relevant OAuth settings.
-
-When using OAuth, Slack requires a public URL where it can send requests. In this template app, we've used [`ngrok`](https://ngrok.com/download). Checkout [this guide](https://ngrok.com/docs#getting-started-expose) for setting it up.
-
-Start `ngrok` to access the app on an external network and create a redirect URL for OAuth.
+## Project structure
 
 ```
-ngrok http 3000
+app.py                      # Entry point — initialises Bolt and registers listeners
+manifest.json               # Slack app manifest (scopes, bot name, Socket Mode config)
+requirements.txt
+
+listeners/
+  messages/
+    sample_message.py       # Core message handler — RAG retrieval + Gemini call + reply
+  events/
+    app_home_opened.py      # App Home tab
+  actions/, commands/, shortcuts/, views/   # Stubs for future interactions
+
+rag/
+  ingest.py                 # CLI tool to chunk, embed, and index a handbook document
+  retriever.py              # Cosine-similarity retriever over the saved index
+  index.json                # Generated embedding index (git-ignored)
+  sources/                  # Place handbook source files here (git-ignored)
 ```
 
-This output should include a forwarding address for `http` and `https` (we'll use `https`). It should look something like the following:
+---
 
-```
-Forwarding   https://3cb89939.ngrok.io -> http://localhost:3000
-```
+## Key design decisions
 
-Navigate to **OAuth & Permissions** in your app configuration and click **Add a Redirect URL**. The redirect URL should be set to your `ngrok` forwarding address with the `slack/oauth_redirect` path appended. For example:
+- **Socket Mode** — no need to expose a public endpoint; works behind a firewall.
+- **In-memory history** — conversation context is kept per Slack channel (DM) for up to 20 turns. History resets on bot restart.
+- **Gemini for both embeddings and generation** — `gemini-embedding-001` for retrieval, `gemini-3-flash-preview` for answers.
+- **Honest fallback** — if the index hasn't been built yet, the bot says so rather than hallucinating.
+- **DM-only** — the bot only responds in direct messages (`channel_type == "im"`), not in channels or group DMs.
 
-```
-https://3cb89939.ngrok.io/slack/oauth_redirect
-```
+---
+
+## Contributing
+
+1. Fork and create a feature branch.
+2. Run `ruff check` and `pytest .` before opening a PR.
+3. Keep the RAG index (`rag/index.json`) and any source documents (`rag/sources/`) out of version control — they're already in `.gitignore`.
