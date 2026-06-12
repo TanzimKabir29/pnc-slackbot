@@ -1,0 +1,46 @@
+{
+  "display_information": {
+    "name": "PNC Chatbot"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "PNC Chatbot",
+      "always_online": true
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "im:history",
+        "app_mentions:read",
+        "chat:write",
+        "chat:write.customize",
+        "im:read",
+        "im:write",
+        "links:read",
+        "reminders:read",
+        "reminders:write",
+        "users.profile:read",
+        "users:write",
+        "channels:history",
+        "groups:history",
+        "mpim:history"
+      ]
+    },
+    "pkce_enabled": false
+  },
+  "settings": {
+    "event_subscriptions": {
+      "bot_events": [
+        "message.im"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": true,
+    "token_rotation_enabled": false,
+    "is_mcp_enabled": false
+  }
+}

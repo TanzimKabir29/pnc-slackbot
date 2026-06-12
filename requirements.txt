@@ -1,0 +1,7 @@
+pytest==9.0.3
+ruff==0.15.15
+slack-bolt==1.28.0
+slack-cli-hooks<1.0.0
+python-dotenv==1.2.2
+google-genai==2.8.0
+pypdf==5.1.0
